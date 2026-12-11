@@ -1009,8 +1009,8 @@ with st.sidebar:
             "Dashboard Analítico Histórico",
             "Predicción de Demanda e Ingresos (Machine Learning)",
             "Calculadora de Insumos y Turnos de Personal",
-            "Avance 2: Modelos ML y Preprocesamiento",
-            "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)"
+            "Modelos ML y Preprocesamiento",
+            "Microservicios y Series de Tiempo (ARIMA/SARIMA)"
         ],
         index=0
     )
@@ -2037,7 +2037,7 @@ elif pagina == "Calculadora de Insumos y Turnos de Personal":
 # ==========================================
 # PÁGINA 5: AVANCE 2: MODELOS ML Y PREPROCESAMIENTO
 # ==========================================
-elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
+elif pagina == "Modelos ML y Preprocesamiento":
     st.markdown("""
     <div class="hero-header">
         <div class="hero-title">📌 Avance 2: Preprocesamiento y Benchmark de Modelos ML</div>
@@ -2304,7 +2304,7 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
 # ==========================================
 # PÁGINA 6: ENTREGABLE 3: MICROSERVICIOS Y SERIES DE TIEMPO (ARIMA/SARIMA)
 # ==========================================
-elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
+elif pagina == "Microservicios y Series de Tiempo (ARIMA/SARIMA)":
     st.markdown("""
     <div class="hero-header">
         <div class="hero-title">🚀 Entregable 3: Microservicios, ARIMA / SARIMA e Inferencia Cloud</div>
