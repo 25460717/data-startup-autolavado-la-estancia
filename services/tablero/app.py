@@ -46,52 +46,100 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Inyección de estilos CSS modernos y limpios
+# Inyección de estilos CSS modernos estilo Carwash SaaS (Barra Navy + Tarjetas Blancas)
 st.markdown("""
 <style>
-    /* Estilos globales y fondo oscuro moderno */
-    .stApp {
-        background: radial-gradient(circle at 10% 10%, #0d1527 0%, #070a12 100%) !important;
-        color: #f1f5f9;
+    /* Workspace principal claro, limpio y de alto contraste */
+    .stApp, [data-testid="stAppViewContainer"] {
+        background: linear-gradient(180deg, #F4F7FC 0%, #EEF3FA 100%) !important;
+        color: #0F172A !important;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
-    
-    /* Header principal con brillo sutil y bordes redondeados */
+
+    /* Títulos y párrafos en el área principal */
+    [data-testid="stMain"] h1,
+    [data-testid="stMain"] h2,
+    [data-testid="stMain"] h3,
+    [data-testid="stMain"] h4,
+    [data-testid="stMain"] p,
+    [data-testid="stMain"] label {
+        color: #0F172A;
+    }
+
+    /* Contenedores con borde (Tarjetas de servicios POS) */
+    [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]:hover {
+        transform: translateY(-2px);
+        border-color: #38BDF8 !important;
+        box-shadow: 0 10px 24px rgba(2, 132, 199, 0.12) !important;
+    }
+
+    /* Header principal estilo SaaS azul marino a cian */
     .hero-header {
-        background: linear-gradient(135deg, rgba(30, 58, 138, 0.85) 0%, rgba(14, 116, 144, 0.75) 100%);
-        border: 1px solid rgba(56, 189, 248, 0.3);
+        background: linear-gradient(135deg, #081E4A 0%, #0D3B7A 58%, #0284C7 100%);
+        border: 1px solid rgba(56, 189, 248, 0.35);
         padding: 26px 32px;
-        border-radius: 16px;
-        color: white;
-        margin-bottom: 24px;
-        box-shadow: 0 12px 30px -8px rgba(2, 132, 199, 0.35);
-        backdrop-filter: blur(8px);
+        border-radius: 18px;
+        color: #FFFFFF !important;
+        margin-bottom: 22px;
+        box-shadow: 0 14px 32px -10px rgba(8, 30, 74, 0.38);
+    }
+    .hero-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.18);
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        color: #BAE6FD !important;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        margin-bottom: 8px;
     }
     .hero-title {
-        font-size: 2.1rem;
+        font-size: 2.05rem;
         font-weight: 800;
         letter-spacing: -0.02em;
         margin: 0;
-        display: flex;
-        align-items: center;
-        gap: 12px;
+        color: #FFFFFF !important;
     }
     .hero-subtitle {
-        font-size: 1rem;
-        color: #e0f2fe;
-        opacity: 0.95;
+        font-size: 0.98rem;
+        color: #E0F2FE !important;
         margin-top: 6px;
         font-weight: 400;
     }
-    
-    /* Tarjetas de métricas tipo KPI ejecutivas */
+    .hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+    }
+    .hero-chip {
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #F8FAFC !important;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    /* Tarjetas de métricas tipo KPI blancas con acento superior */
     .metric-card {
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
         border-radius: 14px;
-        padding: 20px 22px;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        padding: 18px 20px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         position: relative;
         overflow: hidden;
     }
@@ -101,179 +149,246 @@ st.markdown("""
         top: 0;
         left: 0;
         right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, #38bdf8, #818cf8);
+        height: 4px;
+        background: linear-gradient(90deg, #0284C7, #10B981);
     }
     .metric-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(56, 189, 248, 0.5);
-        box-shadow: 0 10px 28px rgba(56, 189, 248, 0.18);
+        transform: translateY(-2px);
+        border-color: #38BDF8;
+        box-shadow: 0 10px 24px rgba(2, 132, 199, 0.12);
     }
     .metric-label {
-        font-size: 0.82rem;
-        font-weight: 600;
+        font-size: 0.78rem;
+        font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #94a3b8;
+        letter-spacing: 0.05em;
+        color: #64748B !important;
         margin-bottom: 6px;
     }
     .metric-value {
-        font-size: 1.95rem;
+        font-size: 1.9rem;
         font-weight: 800;
-        color: #f8fafc;
+        color: #0F172A !important;
         line-height: 1.15;
     }
     .metric-sub {
         font-size: 0.8rem;
-        color: #38bdf8;
+        color: #0284C7 !important;
         margin-top: 6px;
-        font-weight: 500;
+        font-weight: 600;
     }
-    
+
     /* Tarjetas de servicios POS */
-    .service-card {
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.65) 0%, rgba(15, 23, 42, 0.85) 100%);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 14px;
-        padding: 18px;
-        margin-bottom: 12px;
-        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .service-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(56, 189, 248, 0.45);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
     .service-title {
-        font-size: 1.12rem !important;
-        font-weight: 700 !important;
-        color: #f8fafc !important;
+        font-size: 1.1rem !important;
+        font-weight: 800 !important;
+        color: #0F172A !important;
         word-break: normal !important;
         overflow-wrap: normal !important;
         white-space: normal !important;
         hyphens: none !important;
-        line-height: 1.35 !important;
-        min-height: 2.8rem;
+        line-height: 1.3 !important;
+        min-height: 2.7rem;
         display: flex;
         align-items: center;
     }
+    .service-price {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: #0284C7;
+        margin: 4px 0 6px 0;
+    }
+    .service-price span {
+        font-size: 0.85rem;
+        color: #64748B;
+        font-weight: 600;
+    }
     .service-desc {
-        font-size: 0.83rem !important;
-        color: #94a3b8 !important;
+        font-size: 0.84rem !important;
+        color: #475569 !important;
         line-height: 1.35 !important;
         min-height: 2.5rem;
         word-break: normal !important;
         hyphens: none !important;
+        margin-bottom: 6px;
     }
-    
+
     /* Badges de Categoría */
     .badge-category {
         display: inline-block;
         padding: 4px 10px;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        border-radius: 6px;
-        background: rgba(56, 189, 248, 0.15);
-        color: #38bdf8;
-        border: 1px solid rgba(56, 189, 248, 0.3);
+        border-radius: 999px;
+        background: #E0F2FE;
+        color: #0369A1 !important;
+        border: 1px solid #BAE6FD;
         margin-bottom: 8px;
     }
-    
-    /* Botones de Cobro con estilo y ergonomía */
+    .badge-category-vip {
+        display: inline-block;
+        padding: 4px 10px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-radius: 999px;
+        background: #DCFCE7;
+        color: #15803D !important;
+        border: 1px solid #86EFAC;
+        margin-bottom: 8px;
+    }
+
+    /* Botones de Cobro con colores SaaS de alto contraste */
     div.stButton > button {
         border-radius: 10px !important;
         font-weight: 700 !important;
-        font-size: 0.95rem !important;
+        font-size: 0.94rem !important;
         white-space: nowrap !important;
         word-break: keep-all !important;
         hyphens: none !important;
-        padding: 0.6rem 1.1rem !important;
+        padding: 0.62rem 1.1rem !important;
         transition: all 0.2s ease !important;
         border: none !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+        color: #FFFFFF !important;
     }
-    div.stButton > button:hover {
+    div.stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28) !important;
+    }
+    div.stButton > button[kind="primary"]:hover {
         transform: translateY(-2px) !important;
-        box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35) !important;
+        box-shadow: 0 8px 18px rgba(16, 185, 129, 0.38) !important;
     }
-    
+    div.stButton > button[kind="secondary"] {
+        background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%) !important;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.22) !important;
+    }
+    div.stButton > button[kind="secondary"]:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 18px rgba(2, 132, 199, 0.34) !important;
+    }
+
+    /* Botones de descarga */
+    div.stDownloadButton > button {
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+        background: #0F172A !important;
+        color: #FFFFFF !important;
+        border: none !important;
+    }
+    div.stDownloadButton > button:hover {
+        background: #1E293B !important;
+    }
+
+    /* Panel de configuración rápida de cobro */
+    .pos-config-strip {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid #0284C7;
+        border-radius: 12px;
+        padding: 10px 16px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
     /* Tarjetas de método de pago en corte diario */
     .metodo-card-efectivo {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(6, 78, 59, 0.3) 100%);
-        border: 1px solid rgba(16, 185, 129, 0.35);
-        border-radius: 12px;
-        padding: 14px 18px;
-        color: #ecfdf5;
+        background: linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%);
+        border: 1px solid #A7F3D0;
+        border-left: 5px solid #10B981;
+        border-radius: 14px;
+        padding: 16px 20px;
+        box-shadow: 0 4px 14px rgba(16, 185, 129, 0.08);
     }
     .metodo-card-transf {
-        background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(49, 46, 129, 0.3) 100%);
-        border: 1px solid rgba(99, 102, 241, 0.35);
-        border-radius: 12px;
-        padding: 14px 18px;
-        color: #eef2ff;
+        background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
+        border: 1px solid #BFDBFE;
+        border-left: 5px solid #2563EB;
+        border-radius: 14px;
+        padding: 16px 20px;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
     }
-    
-    /* Barra lateral */
+
+    /* Barra lateral azul marino profunda */
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #090d16 0%, #0b1120 100%) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+        background: linear-gradient(180deg, #081B3E 0%, #0D2552 100%) !important;
+        border-right: 1px solid rgba(56, 189, 248, 0.2) !important;
+    }
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] span,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3,
+    [data-testid="stSidebar"] div {
+        color: #F1F5F9 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"] {
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        border-radius: 10px !important;
     }
 
     /* Pestañas modernas */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
-        background: rgba(15, 23, 42, 0.6);
+        background: #FFFFFF;
         padding: 6px;
         border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        border: 1px solid #E2E8F0;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .stTabs [data-baseweb="tab"] {
         border-radius: 8px;
         padding: 8px 16px;
         font-weight: 600;
-        color: #94a3b8;
+        color: #475569 !important;
     }
     .stTabs [aria-selected="true"] {
-        background: rgba(56, 189, 248, 0.18) !important;
-        color: #38bdf8 !important;
+        background: #E0F2FE !important;
+        color: #0369A1 !important;
     }
 
     /* Banner de confirmación de ticket cobrado */
     .ticket-confirm-banner {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(6, 78, 59, 0.38) 100%);
-        border: 1px solid rgba(16, 185, 129, 0.5);
+        background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+        border: 1px solid #34D399;
+        border-left: 5px solid #059669;
         border-radius: 12px;
         padding: 14px 20px;
         margin-bottom: 16px;
-        color: #ecfdf5;
+        color: #064E3B !important;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);
     }
 
-    /* Tablas y expanders más limpios */
+    /* Tablas y expanders limpios */
     [data-testid="stDataFrame"] {
         border-radius: 12px;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid #E2E8F0;
+        background: #FFFFFF;
     }
 
     /* Ocultar menú redundante y pie genérico de Streamlit conservando el botón del menú lateral */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
-    
+
     /* Footer personalizado */
     .app-footer {
         text-align: center;
-        padding: 24px 0 10px 0;
+        padding: 22px 0 10px 0;
         margin-top: 36px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        color: #64748b;
-        font-size: 0.8rem;
+        border-top: 1px solid #CBD5E1;
+        color: #64748B !important;
+        font-size: 0.82rem;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -938,8 +1053,15 @@ with st.sidebar:
 if pagina == "Registro de Ventas (Caja POS)":
     st.markdown("""
     <div class="hero-header">
-        <div class="hero-title">⚡ Punto de Venta Express</div>
-        <div class="hero-subtitle">Registro instantáneo de servicios de lavado, cobro multimétodo y corte de caja en tiempo real</div>
+        <div class="hero-badge">🚗 Sistema #1 de Control para Autolavado</div>
+        <div class="hero-title">⚡ Controla tu Autolavado en Tiempo Real</div>
+        <div class="hero-subtitle">Cobra en segundos, genera tickets digitales automáticos y lleva tu corte de caja sin que se escape un peso.</div>
+        <div class="hero-chips">
+            <span class="hero-chip">⚡ Cobro en 1 clic</span>
+            <span class="hero-chip">🎟️ Tickets digitales</span>
+            <span class="hero-chip">💵 Efectivo y Transferencia</span>
+            <span class="hero-chip">☁️ Autoguardado seguro</span>
+        </div>
     </div>
     """, unsafe_allow_html=True)
     
@@ -953,14 +1075,14 @@ if pagina == "Registro de Ventas (Caja POS)":
         st.markdown(f"""
         <div class="ticket-confirm-banner">
             <div>
-                <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #6ee7b7; font-weight: 700;">
+                <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #047857; font-weight: 800;">
                     ✅ Último Cobro Registrado Exitosamente
                 </div>
-                <div style="font-size: 1.05rem; font-weight: 700; margin-top: 2px;">
-                    Folio <code>{ult['folio']}</code> &bull; {ult['servicio']} &bull; <span style="color:#6ee7b7;">${ult['precio_mxn']:.2f} MXN</span> ({ult['metodo_pago']}){nota_txt}
+                <div style="font-size: 1.05rem; font-weight: 700; color: #064E3B; margin-top: 2px;">
+                    Folio <code>{ult['folio']}</code> &bull; {ult['servicio']} &bull; <span style="color:#059669;">${ult['precio_mxn']:.2f} MXN</span> ({ult['metodo_pago']}){nota_txt}
                 </div>
             </div>
-            <div style="font-size: 0.8rem; color: #a7f3d0; font-weight: 600;">
+            <div style="font-size: 0.82rem; color: #047857; font-weight: 700;">
                 {destino_txt} &bull; {ult['fecha_hora'].split(' ')[1] if ' ' in ult['fecha_hora'] else ult['fecha_hora']}
             </div>
         </div>
@@ -971,8 +1093,8 @@ if pagina == "Registro de Ventas (Caja POS)":
     
     # Selector de opciones rápidas de cobro estilizado
     st.markdown("""
-    <div style='background: rgba(30, 41, 59, 0.45); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 12px 18px; margin-bottom: 16px;'>
-        <div style='font-size: 0.85rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;'>
+    <div class="pos-config-strip">
+        <div style='font-size: 0.82rem; font-weight: 700; color: #0369A1; text-transform: uppercase; letter-spacing: 0.05em;'>
             ⚡ Configuración Rápida de Cobro
         </div>
     </div>
@@ -1005,13 +1127,14 @@ if pagina == "Registro de Ventas (Caja POS)":
     for idx, item in enumerate(CATALOGO_SERVICIOS):
         with cols[idx % 3]:
             with st.container(border=True):
-                st.markdown(f"<span class='badge-category'>{item.get('categoria', 'General')}</span>", unsafe_allow_html=True)
+                es_destacado = "Detallado" in item['tipo'] or "Off-Road" in item.get('desc', '')
+                badge_cls = "badge-category-vip" if es_destacado else "badge-category"
+                st.markdown(f"<span class='{badge_cls}'>{item.get('categoria', 'General')}</span>", unsafe_allow_html=True)
                 st.markdown(f"<div class='service-title'>{item['icono']} {item['tipo']}</div>", unsafe_allow_html=True)
-                st.markdown(f"<div style='font-size: 1.6rem; font-weight: 800; color: #38bdf8; margin: 4px 0 8px 0;'>${item['precio']} <span style='font-size: 0.85rem; color: #94a3b8;'>MXN</span></div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='service-price'>${item['precio']} <span>MXN</span></div>", unsafe_allow_html=True)
                 st.markdown(f"<div class='service-desc'>{item['desc']}</div>", unsafe_allow_html=True)
                 
                 btn_label = f"⚡ Cobrar ${item['precio']} ({metodo_limpio})"
-                es_destacado = "Detallado" in item['tipo'] or "Off-Road" in item.get('desc', '')
                 if st.button(btn_label, key=f"btn_pos_{idx}", use_container_width=True, type="primary" if es_destacado else "secondary"):
                     nuevo_tkt = db_manager.registrar_ticket(
                         servicio=item['tipo'],
@@ -1082,13 +1205,13 @@ if pagina == "Registro de Ventas (Caja POS)":
     with met_col1:
         st.markdown(f"""
         <div class="metodo-card-efectivo">
-            <div style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #6ee7b7;">
+            <div style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #047857;">
                 💵 Cobrado en Efectivo
             </div>
-            <div style="font-size: 1.7rem; font-weight: 800; color: #ffffff; margin-top: 4px;">
-                ${ef_info['monto']:,.2f} <span style="font-size: 0.85rem; color: #a7f3d0;">MXN</span>
+            <div style="font-size: 1.75rem; font-weight: 800; color: #064E3B; margin-top: 4px;">
+                ${ef_info['monto']:,.2f} <span style="font-size: 0.85rem; color: #059669;">MXN</span>
             </div>
-            <div style="font-size: 0.8rem; color: #a7f3d0; margin-top: 2px;">
+            <div style="font-size: 0.82rem; color: #047857; margin-top: 2px; font-weight: 600;">
                 {ef_info['conteo']} lavados cobrados en mano
             </div>
         </div>
@@ -1097,13 +1220,13 @@ if pagina == "Registro de Ventas (Caja POS)":
     with met_col2:
         st.markdown(f"""
         <div class="metodo-card-transf">
-            <div style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #a5b4fc;">
+            <div style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #1D4ED8;">
                 📱 Cobrado por Transferencia
             </div>
-            <div style="font-size: 1.7rem; font-weight: 800; color: #ffffff; margin-top: 4px;">
-                ${tr_info['monto']:,.2f} <span style="font-size: 0.85rem; color: #c7d2fe;">MXN</span>
+            <div style="font-size: 1.75rem; font-weight: 800; color: #1E3A8A; margin-top: 4px;">
+                ${tr_info['monto']:,.2f} <span style="font-size: 0.85rem; color: #2563EB;">MXN</span>
             </div>
-            <div style="font-size: 0.8rem; color: #c7d2fe; margin-top: 2px;">
+            <div style="font-size: 0.82rem; color: #1D4ED8; margin-top: 2px; font-weight: 600;">
                 {tr_info['conteo']} lavados transferidos al banco
             </div>
         </div>
@@ -1367,7 +1490,7 @@ elif pagina == "Dashboard Analítico Histórico":
             y='precio',
             title='<b>📈 Ganancias Mes por Mes (Crecimiento del Negocio)</b>',
             labels={'year_month': 'Fecha', 'precio': 'Dinero Ganado ($ MXN)'},
-            template='plotly_dark'
+            template='plotly_white'
         )
         fig_evolucion.update_traces(
             line=dict(color='#38bdf8', width=3),
@@ -1375,8 +1498,8 @@ elif pagina == "Dashboard Analítico Histórico":
             hovertemplate='%{x|%B %Y}<br>Ganancia total: $%{y:,.2f} MXN<extra></extra>'
         )
         fig_evolucion.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             margin=dict(l=40, r=20, t=50, b=40)
         )
         st.plotly_chart(fig_evolucion, use_container_width=True)
@@ -1393,7 +1516,7 @@ elif pagina == "Dashboard Analítico Histórico":
             title='<b>🚗 ¿Qué días de la semana llega más trabajo?</b>',
             labels={'dia_semana': 'Día de la Semana', 'total_vehiculos': 'Total de Autos'},
             text='total_vehiculos',
-            template='plotly_dark',
+            template='plotly_white',
             color='total_vehiculos',
             color_continuous_scale='Teal'
         )
@@ -1403,8 +1526,8 @@ elif pagina == "Dashboard Analítico Histórico":
             hovertemplate='%{x}<br>Total lavados: %{y:,} autos<extra></extra>'
         )
         fig_barras_dia.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             showlegend=False,
             margin=dict(l=40, r=20, t=50, b=40)
         )
@@ -1435,7 +1558,7 @@ elif pagina == "Dashboard Analítico Histórico":
             title='<b>⏰ ¿A qué horas del día hay más clientes? (Horas Pico)</b>',
             labels={'hora_texto': 'Hora del Día', 'total_vehiculos': 'Autos Lavados'},
             text='total_vehiculos',
-            template='plotly_dark',
+            template='plotly_white',
             color='total_vehiculos',
             color_continuous_scale='Oranges'
         )
@@ -1445,8 +1568,8 @@ elif pagina == "Dashboard Analítico Histórico":
             hovertemplate='Hora: %{x}<br>Total lavados: %{y:,} autos<extra></extra>'
         )
         fig_horas.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             showlegend=False,
             margin=dict(l=40, r=20, t=50, b=40)
         )
@@ -1461,7 +1584,7 @@ elif pagina == "Dashboard Analítico Histórico":
             values='precio',
             title='<b>🥧 ¿De qué tipo de vehículos entra más dinero?</b>',
             hole=0.45,
-            template='plotly_dark',
+            template='plotly_white',
             color_discrete_sequence=px.colors.qualitative.Prism
         )
         fig_pie.update_traces(
@@ -1470,8 +1593,8 @@ elif pagina == "Dashboard Analítico Histórico":
             hovertemplate='%{label}<br>Aportó: $%{value:,.2f} MXN (%{percent})<extra></extra>'
         )
         fig_pie.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             showlegend=False,
             margin=dict(l=20, r=20, t=50, b=40)
         )
@@ -1617,9 +1740,9 @@ elif pagina == "Predicción de Demanda e Ingresos (Machine Learning)":
         title=f"<b>🔮 Lo que realmente pasó vs. Lo que se espera que llegue (Próximos {dias_pronostico} Días)</b>",
         xaxis_title="Fecha",
         yaxis_title=etiqueta_eje,
-        template='plotly_dark',
-        paper_bgcolor='rgba(15, 23, 42, 0.6)',
-        plot_bgcolor='rgba(15, 23, 42, 0.6)',
+        template='plotly_white',
+        paper_bgcolor='#FFFFFF',
+        plot_bgcolor='#FFFFFF',
         hovermode='x unified',
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         margin=dict(l=40, r=30, t=60, b=40)
@@ -1884,12 +2007,12 @@ elif pagina == "Calculadora de Insumos y Turnos de Personal":
             y=['Shampoo (L)', 'Cera (L)', 'Armor-All (L)'],
             title='<b>Consumo Estimado de Químicos por Tipo de Servicio (Litros)</b>',
             barmode='stack',
-            template='plotly_dark',
+            template='plotly_white',
             color_discrete_sequence=['#38bdf8', '#fbbf24', '#a855f7']
         )
         fig_insumos.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             legend=dict(title="Insumo", orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             margin=dict(l=30, r=20, t=50, b=40)
         )
@@ -2038,7 +2161,7 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
             y='Certeza del Modelo (%)',
             text='Certeza del Modelo (%)',
             title='<b>🎯 ¿Qué tan certero y confiable es cada modelo matemático? (Calificación de 0 a 100%)</b>',
-            template='plotly_dark',
+            template='plotly_white',
             color='Certeza del Modelo (%)',
             color_continuous_scale='Blues'
         )
@@ -2048,8 +2171,8 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
             hovertemplate='%{x}<br>Calificación: %{y:.1f}% de certeza<extra></extra>'
         )
         fig_comp.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             yaxis=dict(range=[0, 105]),
             showlegend=False,
             margin=dict(l=30, r=20, t=50, b=40)
@@ -2159,7 +2282,7 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
             y='Porcentaje de Aciertos (%)',
             text='Porcentaje de Aciertos (%)',
             title='<b>🎯 Porcentaje de Aciertos de Cada Modelo (¿Qué tan bien adivinan?)</b>',
-            template='plotly_dark',
+            template='plotly_white',
             color='Porcentaje de Aciertos (%)',
             color_continuous_scale='Greens'
         )
@@ -2169,8 +2292,8 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
             hovertemplate='%{x}<br>Acierto general: %{y:.1f}% de las veces<extra></extra>'
         )
         fig_clf.update_layout(
-            paper_bgcolor='rgba(15, 23, 42, 0.6)',
-            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            paper_bgcolor='#FFFFFF',
+            plot_bgcolor='#FFFFFF',
             yaxis=dict(range=[0, 110]),
             showlegend=False,
             margin=dict(l=30, r=20, t=50, b=40)
@@ -2267,7 +2390,7 @@ elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
                     title=f"<b>📅 Pronóstico Diario para los Próximos {dias_sarima} Días (Con Margen Esperado)</b>",
                     xaxis_title="Fecha",
                     yaxis_title="Autos que se esperan por día",
-                    template='plotly_dark',
+                    template='plotly_white',
                     paper_bgcolor='rgba(15, 23, 42, 0.6)',
                     plot_bgcolor='rgba(15, 23, 42, 0.6)',
                     margin=dict(l=30, r=20, t=50, b=30),
@@ -2306,7 +2429,7 @@ elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
                         y=['Era Normal', 'Era Detallado'],
                         title=f"<b>🎯 Aciertos de {c_name}</b>",
                         color_continuous_scale='Blues',
-                        template='plotly_dark'
+                        template='plotly_white'
                     )
                     fig_cm.update_layout(
                         paper_bgcolor='rgba(15, 23, 42, 0.6)',
