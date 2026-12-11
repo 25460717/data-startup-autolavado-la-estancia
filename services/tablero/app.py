@@ -1,8 +1,14 @@
 import os
+import sys
 import sqlite3
 import datetime
 import io
 from pathlib import Path
+
+_CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _CURRENT_DIR not in sys.path:
+    sys.path.insert(0, _CURRENT_DIR)
+
 import db_manager
 import pandas as pd
 import numpy as np
@@ -214,6 +220,51 @@ st.markdown("""
         background: linear-gradient(180deg, #090d16 0%, #0b1120 100%) !important;
         border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
+
+    /* Pestañas modernas */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.6);
+        padding: 6px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 600;
+        color: #94a3b8;
+    }
+    .stTabs [aria-selected="true"] {
+        background: rgba(56, 189, 248, 0.18) !important;
+        color: #38bdf8 !important;
+    }
+
+    /* Banner de confirmación de ticket cobrado */
+    .ticket-confirm-banner {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(6, 78, 59, 0.38) 100%);
+        border: 1px solid rgba(16, 185, 129, 0.5);
+        border-radius: 12px;
+        padding: 14px 20px;
+        margin-bottom: 16px;
+        color: #ecfdf5;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    /* Tablas y expanders más limpios */
+    [data-testid="stDataFrame"] {
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Ocultar menú redundante y pie genérico de Streamlit conservando el botón del menú lateral */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
     
     /* Footer personalizado */
     .app-footer {
@@ -263,9 +314,13 @@ DIAS_SEMANA_MAP = {
 }
 
 def get_connection():
-    """Retorna una conexión a SQLite optimizada usando la ruta dinámica local."""
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.execute("PRAGMA journal_mode = WAL;")
+    """Retorna una conexión a SQLite optimizada con timeout amplio para evitar bloqueos."""
+    conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+    try:
+        conn.execute("PRAGMA busy_timeout = 30000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
+    except sqlite3.OperationalError:
+        pass
     return conn
 
 @st.cache_resource(show_spinner=False)
@@ -402,17 +457,26 @@ def get_ventas_hoy():
     conn.close()
     return df_hoy
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60, show_spinner=False)
 def load_historical_data():
     """Carga los datos históricos optimizados para análisis."""
     conn = get_connection()
-    df = pd.read_sql_query("""
-        SELECT id_ticket, fecha, dia_semana, hora, tipo_servicio, precio 
-        FROM ventas;
-    """, conn)
-    conn.close()
+    try:
+        df = pd.read_sql_query("""
+            SELECT id_ticket, fecha, dia_semana, hora, tipo_servicio, precio 
+            FROM ventas
+            WHERE COALESCE(estado, 'Pagado') != 'Cancelado';
+        """, conn)
+    except Exception:
+        df = pd.read_sql_query("""
+            SELECT id_ticket, fecha, dia_semana, hora, tipo_servicio, precio 
+            FROM ventas;
+        """, conn)
+    finally:
+        conn.close()
     
-    df['fecha'] = pd.to_datetime(df['fecha'])
+    df['fecha'] = pd.to_datetime(df['fecha'], format='mixed', errors='coerce')
+    df = df.dropna(subset=['fecha']).reset_index(drop=True)
     df['year'] = df['fecha'].dt.year
     df['year_month'] = df['fecha'].dt.to_period('M').dt.to_timestamp()
     
@@ -445,17 +509,22 @@ def extract_calendar_features(dt_series):
         'is_weekend': is_weekend
     })
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=300, show_spinner=False)
 def train_and_forecast_ml(target_variable="vehiculos", horizon_days=14):
     """
     Entrena modelos Random Forest con features de calendario y promedios móviles
     para pronosticar vehículos o ingresos.
     """
     conn = get_connection()
-    df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
-    conn.close()
+    try:
+        df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas WHERE COALESCE(estado, 'Pagado') != 'Cancelado';", conn)
+    except Exception:
+        df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
+    finally:
+        conn.close()
     
-    df_raw['fecha'] = pd.to_datetime(df_raw['fecha'])
+    df_raw['fecha'] = pd.to_datetime(df_raw['fecha'], format='mixed', errors='coerce')
+    df_raw = df_raw.dropna(subset=['fecha'])
     # Agrupación diaria: conteo de vehículos y suma de ingresos
     daily = df_raw.groupby('fecha').agg(
         vehiculos=('precio', 'count'),
@@ -544,7 +613,7 @@ def train_and_forecast_ml(target_variable="vehiculos", horizon_days=14):
 # ==========================================
 # FUNCIONES DE BENCHMARK DE MODELOS (AVANCE 2)
 # ==========================================
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=300, show_spinner=False)
 def benchmark_regression_models(target_col='vehiculos', test_size=0.20, n_splits=5):
     """
     Entrena y evalúa 5 modelos de regresión de la Unidad 3 con:
@@ -553,10 +622,15 @@ def benchmark_regression_models(target_col='vehiculos', test_size=0.20, n_splits
     - Métricas formales: MAE, RMSE, R² y K-Fold Score.
     """
     conn = get_connection()
-    df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
-    conn.close()
+    try:
+        df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas WHERE COALESCE(estado, 'Pagado') != 'Cancelado';", conn)
+    except Exception:
+        df_raw = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
+    finally:
+        conn.close()
     
-    df_raw['fecha'] = pd.to_datetime(df_raw['fecha'])
+    df_raw['fecha'] = pd.to_datetime(df_raw['fecha'], format='mixed', errors='coerce')
+    df_raw = df_raw.dropna(subset=['fecha'])
     daily = df_raw.groupby('fecha').agg(
         vehiculos=('precio', 'count'),
         ingresos=('precio', 'sum')
@@ -727,6 +801,76 @@ def benchmark_classification_models(sample_size=25000, test_size=0.20, n_splits=
     df_results = pd.DataFrame(results).sort_values(by='F1-Score', ascending=False).reset_index(drop=True)
     return df_results, X_test, y_test
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _run_sarima_forecast_e3(dias_sarima: int):
+    """Entrena SARIMAX y retorna histórico reciente + pronóstico con banda al 95%."""
+    conn = get_connection()
+    try:
+        df_ventas_s = pd.read_sql_query("SELECT fecha, precio FROM ventas WHERE COALESCE(estado, 'Pagado') != 'Cancelado';", conn)
+    except Exception:
+        df_ventas_s = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
+    finally:
+        conn.close()
+    df_ventas_s['fecha'] = pd.to_datetime(df_ventas_s['fecha'], format='mixed', errors='coerce')
+    df_ventas_s = df_ventas_s.dropna(subset=['fecha'])
+    daily_s = df_ventas_s.groupby('fecha').agg(vehiculos=('precio', 'count')).reset_index().sort_values('fecha')
+    daily_s = daily_s.set_index('fecha').asfreq('D', fill_value=0)
+
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+    model_s = SARIMAX(daily_s['vehiculos'][-365:], order=(1,1,1), seasonal_order=(1,0,1,7))
+    fit_s = model_s.fit(disp=False)
+    fc_s = fit_s.get_forecast(steps=dias_sarima)
+    pred_s_mean = fc_s.predicted_mean
+    conf_s_int = fc_s.conf_int(alpha=0.05)
+
+    df_sarima_res = pd.DataFrame({
+        'fecha': pred_s_mean.index,
+        'prediccion': np.maximum(0.0, pred_s_mean.values).round(1),
+        'lim_inf': np.maximum(0.0, conf_s_int.iloc[:, 0].values).round(1),
+        'lim_sup': np.maximum(0.0, conf_s_int.iloc[:, 1].values).round(1)
+    })
+    return daily_s.tail(30).reset_index(), df_sarima_res
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _compute_confusion_matrices_e3():
+    """Calcula y cachea las matrices de confusión para los 4 clasificadores."""
+    conn = get_connection()
+    df_clf_m = pd.read_sql_query("SELECT dia_semana, hora, tipo_servicio, precio FROM ventas LIMIT 20000;", conn)
+    conn.close()
+
+    def parse_h_m(h):
+        try: return int(str(h).split(':')[0])
+        except Exception: return 12
+
+    df_clf_m['hora_num'] = df_clf_m['hora'].apply(parse_h_m)
+    df_clf_m['es_fin_semana'] = df_clf_m['dia_semana'].isin(['Viernes', 'Sábado', 'Sabado', 'Domingo']).astype(int)
+    df_clf_m['target_detallado'] = df_clf_m['tipo_servicio'].str.contains('Detallado|Cuatrimoto|Can-Am', na=False).astype(int)
+
+    X_m = df_clf_m[['hora_num', 'precio', 'es_fin_semana', 'dia_semana']]
+    y_m = df_clf_m['target_detallado']
+
+    pre_m = ColumnTransformer([
+        ('num', Pipeline([('imputer', SimpleImputer(strategy='mean')), ('scaler', StandardScaler())]), ['hora_num', 'precio', 'es_fin_semana']),
+        ('cat', Pipeline([('imputer', SimpleImputer(strategy='most_frequent')), ('encoder', OneHotEncoder(drop='first', sparse_output=False, handle_unknown='ignore'))]), ['dia_semana'])
+    ])
+
+    X_tr_m, X_te_m, y_tr_m, y_te_m = train_test_split(X_m, y_m, test_size=0.20, random_state=42, stratify=y_m)
+
+    clfs_m = {
+        'Árbol de Decisión': DecisionTreeClassifier(max_depth=6, random_state=42),
+        'KNN (Vecinos Cercanos)': KNeighborsClassifier(n_neighbors=7),
+        'Random Forest': RandomForestClassifier(n_estimators=80, max_depth=6, random_state=42),
+        'Naive Bayes': GaussianNB()
+    }
+
+    cms = {}
+    for c_name, c_inst in clfs_m.items():
+        pipe_c = Pipeline([('prep', pre_m), ('model', c_inst)])
+        pipe_c.fit(X_tr_m, y_tr_m)
+        preds_c = pipe_c.predict(X_te_m)
+        cms[c_name] = confusion_matrix(y_te_m, preds_c)
+    return cms
+
 # ==========================================
 # NAVEGACIÓN LATERAL
 # ==========================================
@@ -801,6 +945,29 @@ if pagina == "Registro de Ventas (Caja POS)":
     
     st.markdown("### 🛒 Registrar Servicio al Instante")
     st.caption("Elige el método de pago y haz clic en el servicio para emitir el ticket con autoguardado inmediato en la base de datos.")
+
+    if st.session_state.get("ultimo_ticket_emitido"):
+        ult = st.session_state["ultimo_ticket_emitido"]
+        destino_txt = "☁️ Guardado en Nube + Local" if ult.get("guardado_nube") else "💾 Guardado en Base Local"
+        nota_txt = f" | Placa/Nota: {ult['notas_placa']}" if ult.get("notas_placa") else ""
+        st.markdown(f"""
+        <div class="ticket-confirm-banner">
+            <div>
+                <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #6ee7b7; font-weight: 700;">
+                    ✅ Último Cobro Registrado Exitosamente
+                </div>
+                <div style="font-size: 1.05rem; font-weight: 700; margin-top: 2px;">
+                    Folio <code>{ult['folio']}</code> &bull; {ult['servicio']} &bull; <span style="color:#6ee7b7;">${ult['precio_mxn']:.2f} MXN</span> ({ult['metodo_pago']}){nota_txt}
+                </div>
+            </div>
+            <div style="font-size: 0.8rem; color: #a7f3d0; font-weight: 600;">
+                {destino_txt} &bull; {ult['fecha_hora'].split(' ')[1] if ' ' in ult['fecha_hora'] else ult['fecha_hora']}
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    if st.session_state.get("ultimo_ticket_anulado"):
+        st.warning(f"🚫 Ticket `{st.session_state.pop('ultimo_ticket_anulado')}` anulado correctamente y descontado del corte neto.")
     
     # Selector de opciones rápidas de cobro estilizado
     st.markdown("""
@@ -853,7 +1020,7 @@ if pagina == "Registro de Ventas (Caja POS)":
                         metodo_pago=metodo_limpio,
                         notas_placa=notas_placa_input
                     )
-                    st.toast(f"✅ ¡Ticket {nuevo_tkt['folio']} registrado con éxito! (${item['precio']} MXN)", icon="🎉")
+                    st.session_state["ultimo_ticket_emitido"] = nuevo_tkt
                     st.rerun()
                     
     st.markdown("---")
@@ -964,7 +1131,7 @@ if pagina == "Registro de Ventas (Caja POS)":
                         st.warning("Por favor escribe un motivo para anular el ticket.")
                     else:
                         db_manager.cancelar_ticket(folio_sel, motivo_anular)
-                        st.toast(f"Ticket {folio_sel} anulado con éxito.", icon="🚫")
+                        st.session_state["ultimo_ticket_anulado"] = folio_sel
                         st.rerun()
         else:
             st.info("No hay tickets activos para anular el día de hoy.")
@@ -972,59 +1139,78 @@ if pagina == "Registro de Ventas (Caja POS)":
     # Tabla de tickets registrados hoy
     st.markdown("### 📋 Tickets Registrados Hoy")
     if not df_hoy.empty:
-        df_mostrar = df_hoy.copy()
-        columnas_deseadas = [
-            'folio', 'fecha_hora', 'servicio', 'categoria_vehiculo',
-            'precio_mxn', 'metodo_pago', 'estado', 'notas_placa', 'motivo_cancelacion'
-        ]
-        cols_presentes = [c for c in columnas_deseadas if c in df_mostrar.columns]
-        df_mostrar = df_mostrar[cols_presentes]
-        
-        nombres_columnas = {
-            'folio': 'Folio',
-            'fecha_hora': 'Fecha y Hora',
-            'servicio': 'Servicio',
-            'categoria_vehiculo': 'Categoría',
-            'precio_mxn': 'Precio ($ MXN)',
-            'metodo_pago': 'Método Pago',
-            'estado': 'Estado',
-            'notas_placa': 'Placa / Notas',
-            'motivo_cancelacion': 'Motivo Cancelación'
-        }
-        df_mostrar = df_mostrar.rename(columns=nombres_columnas)
-        
-        st.dataframe(
-            df_mostrar,
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "Precio ($ MXN)": st.column_config.NumberColumn(format="$%.2f"),
-                "Estado": st.column_config.TextColumn(help="Pagado o Cancelado")
-            }
+        filtro_estado = st.radio(
+            "Filtrar tickets del día:",
+            ["Todos", "Solo Pagados", "Solo Anulados"],
+            horizontal=True,
+            key="filtro_estado_pos"
         )
-        
-        # Botones de exportación del día
-        col_exp1, col_exp2 = st.columns(2)
-        with col_exp1:
-            csv_bytes = df_mostrar.to_csv(index=False).encode('utf-8-sig')
-            st.download_button(
-                "📥 Descargar Corte de Hoy en CSV",
-                data=csv_bytes,
-                file_name=f"corte_caja_{datetime.date.today().strftime('%Y%m%d')}.csv",
-                mime="text/csv",
-                use_container_width=True
+        df_mostrar = df_hoy.copy()
+        if filtro_estado == "Solo Pagados":
+            df_mostrar = df_mostrar[df_mostrar['estado'] == 'Pagado']
+        elif filtro_estado == "Solo Anulados":
+            df_mostrar = df_mostrar[df_mostrar['estado'] == 'Cancelado']
+
+        if df_mostrar.empty:
+            st.info(f"No hay tickets con filtro '{filtro_estado}' el día de hoy.")
+        else:
+            df_mostrar = df_mostrar.copy()
+            if 'estado' in df_mostrar.columns:
+                df_mostrar['estado'] = df_mostrar['estado'].apply(
+                    lambda e: "✅ Pagado" if e == "Pagado" else "🚫 Cancelado"
+                )
+            columnas_deseadas = [
+                'folio', 'fecha_hora', 'servicio', 'categoria_vehiculo',
+                'precio_mxn', 'metodo_pago', 'estado', 'notas_placa', 'motivo_cancelacion'
+            ]
+            cols_presentes = [c for c in columnas_deseadas if c in df_mostrar.columns]
+            df_mostrar = df_mostrar[cols_presentes]
+            
+            nombres_columnas = {
+                'folio': 'Folio',
+                'fecha_hora': 'Fecha y Hora',
+                'servicio': 'Servicio',
+                'categoria_vehiculo': 'Categoría',
+                'precio_mxn': 'Precio ($ MXN)',
+                'metodo_pago': 'Método Pago',
+                'estado': 'Estado',
+                'notas_placa': 'Placa / Notas',
+                'motivo_cancelacion': 'Motivo Cancelación'
+            }
+            df_mostrar = df_mostrar.rename(columns=nombres_columnas)
+            
+            st.dataframe(
+                df_mostrar,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Precio ($ MXN)": st.column_config.NumberColumn(format="$%.2f"),
+                    "Estado": st.column_config.TextColumn(help="Pagado o Cancelado")
+                }
             )
-        with col_exp2:
-            buf_excel = io.BytesIO()
-            with pd.ExcelWriter(buf_excel, engine='openpyxl') as writer:
-                df_mostrar.to_excel(writer, index=False, sheet_name=f"Corte_{datetime.date.today().strftime('%Y%m%d')}")
-            st.download_button(
-                "📊 Descargar Corte de Hoy en Excel (.xlsx)",
-                data=buf_excel.getvalue(),
-                file_name=f"corte_caja_{datetime.date.today().strftime('%Y%m%d')}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
-            )
+            
+            # Botones de exportación del día
+            col_exp1, col_exp2 = st.columns(2)
+            with col_exp1:
+                csv_bytes = df_mostrar.to_csv(index=False).encode('utf-8-sig')
+                st.download_button(
+                    "📥 Descargar Corte de Hoy en CSV",
+                    data=csv_bytes,
+                    file_name=f"corte_caja_{datetime.date.today().strftime('%Y%m%d')}.csv",
+                    mime="text/csv",
+                    use_container_width=True
+                )
+            with col_exp2:
+                buf_excel = io.BytesIO()
+                with pd.ExcelWriter(buf_excel, engine='openpyxl') as writer:
+                    df_mostrar.to_excel(writer, index=False, sheet_name=f"Corte_{datetime.date.today().strftime('%Y%m%d')}")
+                st.download_button(
+                    "📊 Descargar Corte de Hoy en Excel (.xlsx)",
+                    data=buf_excel.getvalue(),
+                    file_name=f"corte_caja_{datetime.date.today().strftime('%Y%m%d')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True
+                )
     else:
         st.info("ℹ️ No hay tickets registrados el día de hoy todavía. Utiliza las tarjetas superiores para registrar el primer cobro.")
         
@@ -1776,7 +1962,7 @@ elif pagina == "Avance 2: Modelos ML y Preprocesamiento":
             k_folds = st.slider("Folds de Validación Cruzada (K-Fold):", min_value=3, max_value=10, value=5, step=1)
             
         with st.expander("🛠️ Ver Pipeline de Preprocesamiento e Ingeniería de Características Aplicado", expanded=False):
-            st.markdown("""
+            st.markdown(f"""
             * **Imputación de Nulos:** `SimpleImputer` (mediana para numéricas continuas y moda para categóricas).
             * **Estandarización / Escalamiento:** `StandardScaler` aplicado sobre `dia_mes`, `mes`, `es_fin_semana`, `es_quincena`, `media_movil_7d` y `media_movil_14d`.
             * **Codificación Categórica:** `OneHotEncoder(drop='first', sparse_output=False)` aplicado sobre `dia_nombre` (Día de la semana).
@@ -2028,34 +2214,13 @@ elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
             """)
             
         with c_p2:
-            # Invocar localmente o vía endpoint
             with st.spinner("Calculando inferencia SARIMA con bandas de confianza..."):
-                conn = get_connection()
-                df_ventas_s = pd.read_sql_query("SELECT fecha, precio FROM ventas;", conn)
-                conn.close()
-                df_ventas_s['fecha'] = pd.to_datetime(df_ventas_s['fecha'])
-                daily_s = df_ventas_s.groupby('fecha').agg(vehiculos=('precio', 'count')).reset_index().sort_values('fecha')
-                daily_s = daily_s.set_index('fecha').asfreq('D', fill_value=0)
-                
-                from statsmodels.tsa.statespace.sarimax import SARIMAX
-                model_s = SARIMAX(daily_s['vehiculos'][-365:], order=(1,1,1), seasonal_order=(1,0,1,7))
-                fit_s = model_s.fit(disp=False)
-                fc_s = fit_s.get_forecast(steps=dias_sarima)
-                pred_s_mean = fc_s.predicted_mean
-                conf_s_int = fc_s.conf_int(alpha=0.05)
-                
-                df_sarima_res = pd.DataFrame({
-                    'fecha': pred_s_mean.index,
-                    'prediccion': np.maximum(0.0, pred_s_mean.values).round(1),
-                    'lim_inf': np.maximum(0.0, conf_s_int.iloc[:, 0].values).round(1),
-                    'lim_sup': np.maximum(0.0, conf_s_int.iloc[:, 1].values).round(1)
-                })
+                recent_s, df_sarima_res = _run_sarima_forecast_e3(dias_sarima)
                 
                 # Gráfica clara con banda normal de variación
                 fig_band = go.Figure()
                 
                 # Últimos 30 días reales
-                recent_s = daily_s.tail(30).reset_index()
                 fig_band.add_trace(go.Scatter(
                     x=recent_s['fecha'],
                     y=recent_s['vehiculos'],
@@ -2128,44 +2293,10 @@ elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
         st.markdown("### 🎯 Matrices de Confusión de los Modelos Clasificadores")
         st.caption("Evaluación de aciertos y falsos positivos/negativos en la detección de servicios detallados/especiales.")
         
-        # Calcular matriz de confusión para los 4 modelos
         with st.spinner("Generando matrices de confusión..."):
-            conn = get_connection()
-            df_clf_m = pd.read_sql_query("SELECT dia_semana, hora, tipo_servicio, precio FROM ventas LIMIT 20000;", conn)
-            conn.close()
-            
-            def parse_h_m(h):
-                try: return int(str(h).split(':')[0])
-                except Exception: return 12
-                
-            df_clf_m['hora_num'] = df_clf_m['hora'].apply(parse_h_m)
-            df_clf_m['es_fin_semana'] = df_clf_m['dia_semana'].isin(['Viernes', 'Sábado', 'Sabado', 'Domingo']).astype(int)
-            df_clf_m['target_detallado'] = df_clf_m['tipo_servicio'].str.contains('Detallado|Cuatrimoto|Can-Am').astype(int)
-            
-            X_m = df_clf_m[['hora_num', 'precio', 'es_fin_semana', 'dia_semana']]
-            y_m = df_clf_m['target_detallado']
-            
-            pre_m = ColumnTransformer([
-                ('num', Pipeline([('imputer', SimpleImputer(strategy='mean')), ('scaler', StandardScaler())]), ['hora_num', 'precio', 'es_fin_semana']),
-                ('cat', Pipeline([('imputer', SimpleImputer(strategy='most_frequent')), ('encoder', OneHotEncoder(drop='first', sparse_output=False))]), ['dia_semana'])
-            ])
-            
-            X_tr_m, X_te_m, y_tr_m, y_te_m = train_test_split(X_m, y_m, test_size=0.20, random_state=42, stratify=y_m)
-            
-            clfs_m = {
-                'Árbol de Decisión': DecisionTreeClassifier(max_depth=6, random_state=42),
-                'KNN (Vecinos Cercanos)': KNeighborsClassifier(n_neighbors=7),
-                'Random Forest': RandomForestClassifier(n_estimators=80, max_depth=6, random_state=42),
-                'Naive Bayes': GaussianNB()
-            }
-            
+            cms_dict = _compute_confusion_matrices_e3()
             cols_conf = st.columns(4)
-            for idx_c, (c_name, c_inst) in enumerate(clfs_m.items()):
-                pipe_c = Pipeline([('prep', pre_m), ('model', c_inst)])
-                pipe_c.fit(X_tr_m, y_tr_m)
-                preds_c = pipe_c.predict(X_te_m)
-                cm = confusion_matrix(y_te_m, preds_c)
-                
+            for idx_c, (c_name, cm) in enumerate(cms_dict.items()):
                 with cols_conf[idx_c]:
                     fig_cm = px.imshow(
                         cm,
@@ -2214,5 +2345,11 @@ elif pagina == "Entregable 3: Microservicios y Series de Tiempo (ARIMA/SARIMA)":
         #### 📄 5. Justificación Técnica CPU vs. GPU (`docs/`)
         - Documento formal en `docs/REPORTE_TECNICO_E3_ARQUITECTURA.md`: demostración de que la inferencia de datos tabulares y SARIMA sobre CPU x86-64 toma menos de 80 ms, reduciendo costos operativos de $400 USD/mes (GPU) a menos de $15 USD/mes (CPU Serverless).
         """)
+
+st.markdown("""
+<div class="app-footer">
+    🚗✨ <strong>Autolavado Expréss La Estancia</strong> &bull; Sistema POS en Vivo y Analítica Predictiva &bull; Desarrollado en Python + Streamlit
+</div>
+""", unsafe_allow_html=True)
 
 

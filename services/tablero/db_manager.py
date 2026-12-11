@@ -28,9 +28,13 @@ DIAS_SEMANA_MAP = {
 }
 
 def get_sqlite_connection():
-    """Retorna conexión a la base SQLite local con modo WAL activado."""
-    conn = sqlite3.connect(SQLITE_DB_PATH, check_same_thread=False)
-    conn.execute("PRAGMA journal_mode = WAL;")
+    """Retorna conexión a la base SQLite local con timeout amplio y modo WAL seguro."""
+    conn = sqlite3.connect(SQLITE_DB_PATH, timeout=30.0, check_same_thread=False)
+    try:
+        conn.execute("PRAGMA busy_timeout = 30000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
+    except sqlite3.OperationalError:
+        pass
     return conn
 
 def get_cloud_credentials() -> Tuple[Optional[str], Optional[str]]:
@@ -70,8 +74,9 @@ def is_cloud_enabled() -> bool:
     url, key = get_cloud_credentials()
     return bool(url and key)
 
+@st.cache_data(ttl=30, show_spinner=False)
 def get_db_status() -> Dict[str, Any]:
-    """Retorna el estado de la conexión a la base de datos."""
+    """Retorna el estado de la conexión a la base de datos (cacheado 30s para evitar bloqueos al cargar)."""
     url, key = get_cloud_credentials()
     if url and key:
         try:
@@ -122,69 +127,73 @@ def get_db_status() -> Dict[str, Any]:
         "cloud_url": None
     }
 
+@st.cache_resource(show_spinner=False)
 def init_tables():
-    """Inicializa y asegura la estructura de tablas tanto en SQLite como en Nube."""
+    """Inicializa y asegura la estructura de tablas en SQLite una sola vez por sesión de servidor."""
     conn = get_sqlite_connection()
-    cursor = conn.cursor()
-    
-    # 1. Tabla ventas (histórica)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS ventas (
-            id_ticket TEXT PRIMARY KEY,
-            fecha TEXT NOT NULL,
-            dia_semana TEXT NOT NULL,
-            hora TEXT NOT NULL,
-            tipo_servicio TEXT NOT NULL,
-            precio REAL NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-    """)
-    
-    # Migrar columnas nuevas a ventas si no existen
-    cursor.execute("PRAGMA table_info(ventas)")
-    cols_existentes = {row[1] for row in cursor.fetchall()}
-    columnas_a_agregar = [
-        ("folio", "TEXT DEFAULT ''"),
-        ("fecha_hora", "TEXT DEFAULT ''"),
-        ("fecha_operativa", "TEXT DEFAULT ''"),
-        ("servicio", "TEXT DEFAULT ''"),
-        ("categoria_vehiculo", "TEXT DEFAULT ''"),
-        ("precio_mxn", "REAL DEFAULT 0.0"),
-        ("metodo_pago", "TEXT DEFAULT 'Efectivo'"),
-        ("estado", "TEXT DEFAULT 'Pagado'"),
-        ("notas_placa", "TEXT DEFAULT ''"),
-        ("motivo_cancelacion", "TEXT DEFAULT ''")
-    ]
-    for col_name, col_type in columnas_a_agregar:
-        if col_name not in cols_existentes:
-            try:
-                cursor.execute(f"ALTER TABLE ventas ADD COLUMN {col_name} {col_type};")
-            except Exception:
-                pass
-                
-    # 2. Tabla tickets formal
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS tickets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            folio TEXT UNIQUE NOT NULL,
-            fecha_hora TEXT NOT NULL,
-            fecha_operativa TEXT NOT NULL,
-            servicio TEXT NOT NULL,
-            categoria_vehiculo TEXT NOT NULL,
-            precio_mxn REAL NOT NULL,
-            metodo_pago TEXT NOT NULL DEFAULT 'Efectivo',
-            estado TEXT NOT NULL DEFAULT 'Pagado',
-            notas_placa TEXT DEFAULT '',
-            motivo_cancelacion TEXT DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-    """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_fecha_op ON tickets(fecha_operativa);")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_folio ON tickets(folio);")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_estado ON tickets(estado);")
-    
-    conn.commit()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        
+        # 1. Tabla ventas (histórica)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ventas (
+                id_ticket TEXT PRIMARY KEY,
+                fecha TEXT NOT NULL,
+                dia_semana TEXT NOT NULL,
+                hora TEXT NOT NULL,
+                tipo_servicio TEXT NOT NULL,
+                precio REAL NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        
+        # Migrar columnas nuevas a ventas si no existen
+        cursor.execute("PRAGMA table_info(ventas)")
+        cols_existentes = {row[1] for row in cursor.fetchall()}
+        columnas_a_agregar = [
+            ("folio", "TEXT DEFAULT ''"),
+            ("fecha_hora", "TEXT DEFAULT ''"),
+            ("fecha_operativa", "TEXT DEFAULT ''"),
+            ("servicio", "TEXT DEFAULT ''"),
+            ("categoria_vehiculo", "TEXT DEFAULT ''"),
+            ("precio_mxn", "REAL DEFAULT 0.0"),
+            ("metodo_pago", "TEXT DEFAULT 'Efectivo'"),
+            ("estado", "TEXT DEFAULT 'Pagado'"),
+            ("notas_placa", "TEXT DEFAULT ''"),
+            ("motivo_cancelacion", "TEXT DEFAULT ''")
+        ]
+        for col_name, col_type in columnas_a_agregar:
+            if col_name not in cols_existentes:
+                try:
+                    cursor.execute(f"ALTER TABLE ventas ADD COLUMN {col_name} {col_type};")
+                except Exception:
+                    pass
+                    
+        # 2. Tabla tickets formal
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                folio TEXT UNIQUE NOT NULL,
+                fecha_hora TEXT NOT NULL,
+                fecha_operativa TEXT NOT NULL,
+                servicio TEXT NOT NULL,
+                categoria_vehiculo TEXT NOT NULL,
+                precio_mxn REAL NOT NULL,
+                metodo_pago TEXT NOT NULL DEFAULT 'Efectivo',
+                estado TEXT NOT NULL DEFAULT 'Pagado',
+                notas_placa TEXT DEFAULT '',
+                motivo_cancelacion TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_fecha_op ON tickets(fecha_operativa);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_folio ON tickets(folio);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_tickets_estado ON tickets(estado);")
+        
+        conn.commit()
+    finally:
+        conn.close()
+    return True
 
 def get_next_folio() -> str:
     """Genera el siguiente número consecutivo de ticket (Folio)."""
@@ -367,6 +376,16 @@ def cancelar_ticket(folio: str, motivo: str) -> bool:
     conn.close()
     return True
 
+TICKET_COLUMNS = [
+    'id', 'folio', 'fecha_hora', 'fecha_operativa', 'servicio',
+    'categoria_vehiculo', 'precio_mxn', 'metodo_pago', 'estado',
+    'notas_placa', 'motivo_cancelacion'
+]
+
+def _empty_tickets_df() -> pd.DataFrame:
+    """Retorna un DataFrame vacío con las columnas estándar de tickets."""
+    return pd.DataFrame(columns=TICKET_COLUMNS)
+
 def get_tickets_dia(fecha_op: Optional[str] = None) -> pd.DataFrame:
     """
     Obtiene todos los tickets de una fecha operativa dada (por defecto hoy).
@@ -388,9 +407,9 @@ def get_tickets_dia(fecha_op: Optional[str] = None) -> pd.DataFrame:
                 data = res.json()
                 if data:
                     df = pd.DataFrame(data)
-                    # Asegurar columnas numéricas
                     df['precio_mxn'] = pd.to_numeric(df['precio_mxn'], errors='coerce').fillna(0.0)
                     return df
+                return _empty_tickets_df()
         except Exception:
             pass
             
@@ -428,12 +447,7 @@ def get_tickets_dia(fecha_op: Optional[str] = None) -> pd.DataFrame:
         conn.close()
         
     if df.empty:
-        # Retornar DataFrame con columnas esperadas vacío
-        return pd.DataFrame(columns=[
-            'id', 'folio', 'fecha_hora', 'fecha_operativa', 'servicio',
-            'categoria_vehiculo', 'precio_mxn', 'metodo_pago', 'estado',
-            'notas_placa', 'motivo_cancelacion'
-        ])
+        return _empty_tickets_df()
         
     df['precio_mxn'] = pd.to_numeric(df['precio_mxn'], errors='coerce').fillna(0.0)
     return df
@@ -509,6 +523,7 @@ def get_tickets_rango(fecha_inicio: str, fecha_fin: str) -> pd.DataFrame:
                     df = pd.DataFrame(data)
                     df['precio_mxn'] = pd.to_numeric(df['precio_mxn'], errors='coerce').fillna(0.0)
                     return df
+                return _empty_tickets_df()
         except Exception:
             pass
             
