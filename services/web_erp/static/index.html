@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autolavado Expréss La Estancia | ERP & Analítica</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body { background-color: #f4f7fc; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
+    .nav-btn {
+      cursor: pointer;
+      transition: all 0.18s ease;
+      min-height: 48px;
+    }
+    .nav-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .action-btn {
+      cursor: pointer;
+      transition: all 0.18s ease;
+      min-height: 48px;
+    }
+    .action-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25); }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header + Navegación Principal -->
+  <header class="bg-gradient-to-r from-[#081E4A] via-[#0D3B7A] to-[#0284C7] text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="text-3xl bg-white/15 p-2.5 rounded-xl border border-white/25">🚗✨</div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-extrabold tracking-tight">Autolavado Expréss La Estancia</h1>
+          <p class="text-xs md:text-sm text-sky-100">ERP Operativo en Vivo &bull; Analítica Predictiva &bull; Sin Streamlit</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap gap-2" id="main-nav">
+        <button onclick="showTab('pos')" data-tab="pos" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow">⚡ Caja POS</button>
+        <button onclick="showTab('dashboard')" data-tab="dashboard" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white">📊 Dashboard</button>
+        <button onclick="showTab('clientes')" data-tab="clientes" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white">👥 Clientes</button>
+        <button onclick="showTab('insumos')" data-tab="insumos" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white">🧴 Insumos</button>
+        <button onclick="showTab('gastos')" data-tab="gastos" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white">💰 Finanzas</button>
+        <button onclick="showTab('modelos')" data-tab="modelos" class="nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white">🤖 Modelos & E4</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast / Alerta Global -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-5 py-4 rounded-xl shadow-2xl font-bold text-white"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- ==================== SECCIÓN 1: CAJA POS ==================== -->
+    <section id="tab-pos" class="tab-section space-y-6">
+      <!-- Barra rápida de método de pago y placa -->
+      <div class="card p-5 border-l-4 border-l-sky-600 flex flex-col md:flex-row gap-4 md:items-end justify-between">
+        <div class="space-y-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-sky-700">⚡ Método de Pago Activo</span>
+          <div class="flex flex-wrap gap-3">
+            <button id="btn-pay-efectivo" onclick="setMetodoPago('Efectivo')" class="action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-emerald-600 text-white shadow">💵 Efectivo</button>
+            <button id="btn-pay-transf" onclick="setMetodoPago('Transferencia')" class="action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-slate-200 text-slate-800">📱 Transferencia</button>
+          </div>
+        </div>
+        <div class="flex-1 max-w-md">
+          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Placa o descripción del vehículo (opcional, se anonimiza):</label>
+          <input id="pos-placa" type="text" placeholder="Ej: JRD-4521 / Versa blanco" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <button onclick="refreshAllLive()" class="action-btn px-5 py-3 rounded-xl font-bold bg-slate-900 text-white">🔄 Actualizar Todo</button>
+      </div>
+
+      <!-- Tarjetas de Servicios POS -->
+      <div id="pos-catalogo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Métricas del Día en Vivo -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card p-5 border-t-4 border-t-sky-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Autos Lavados Hoy</div>
+          <div id="kpi-pos-autos" class="text-3xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-emerald-500">
+          <div class="text-xs font-bold uppercase text-slate-500">Ingresos Netos Hoy</div>
+          <div id="kpi-pos-ingresos" class="text-3xl font-extrabold text-emerald-700 mt-1">$0.00</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-emerald-600">
+          <div class="text-xs font-bold uppercase text-slate-500">💵 Efectivo Hoy</div>
+          <div id="kpi-pos-efectivo" class="text-2xl font-extrabold text-slate-900 mt-1">$0.00</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-indigo-600">
+          <div class="text-xs font-bold uppercase text-slate-500">📱 Transferencia Hoy</div>
+          <div id="kpi-pos-transf" class="text-2xl font-extrabold text-slate-900 mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <!-- Registro Manual + Prueba de Validación E4 -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">🛡️ Registro Manual con Validación Estricta de Ingesta</h3>
+            <p class="text-sm text-slate-600">Rechaza precios &le; 0, fechas futuras, horas inválidas o valores atípicos antes de contaminar los modelos.</p>
+          </div>
+          <button onclick="probarRechazoIngesta()" class="action-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-rose-600 text-white">🧪 Probar Rechazo ($0 / Fecha Futura)</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input id="man-servicio" type="text" value="Carro - Servicio Normal" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" placeholder="Servicio" />
+          <input id="man-precio" type="number" value="100" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" placeholder="Precio MXN" />
+          <input id="man-fecha" type="date" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <input id="man-hora" type="number" min="0" max="23" value="12" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" placeholder="Hora (0-23)" />
+          <button onclick="enviarRegistroManual()" class="action-btn px-5 py-3 rounded-xl font-extrabold bg-sky-600 text-white">💾 Guardar Manual</button>
+        </div>
+        <div id="man-feedback" class="hidden p-3 rounded-xl text-sm font-bold"></div>
+      </div>
+
+      <!-- Tabla de Tickets de Hoy -->
+      <div class="card p-5 overflow-x-auto">
+        <h3 class="text-lg font-extrabold text-slate-900 mb-3">📋 Tickets Registrados Hoy</h3>
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-700 uppercase text-xs">
+            <tr>
+              <th class="p-3">Folio</th>
+              <th class="p-3">Hora</th>
+              <th class="p-3">Servicio</th>
+              <th class="p-3">Precio</th>
+              <th class="p-3">Método</th>
+              <th class="p-3">Estado</th>
+              <th class="p-3">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="pos-tickets-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN 2: DASHBOARD EN VIVO ==================== -->
+    <section id="tab-dashboard" class="tab-section hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">📊 Dashboard Analítico en Tiempo Real</h2>
+          <p class="text-sm text-slate-600">Se recalcula automáticamente cada vez que registras una venta.</p>
+        </div>
+        <button onclick="loadDashboard()" class="action-btn px-5 py-3 rounded-xl font-bold bg-sky-600 text-white">🔄 Recalcular Gráficas</button>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="card p-4 border-t-4 border-t-sky-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Total Vehículos</div>
+          <div id="dash-kpi-autos" class="text-2xl font-extrabold mt-1">-</div>
+        </div>
+        <div class="card p-4 border-t-4 border-t-emerald-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Ingresos Totales</div>
+          <div id="dash-kpi-ingresos" class="text-2xl font-extrabold text-emerald-700 mt-1">-</div>
+        </div>
+        <div class="card p-4 border-t-4 border-t-indigo-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Ticket Promedio</div>
+          <div id="dash-kpi-ticket" class="text-2xl font-extrabold mt-1">-</div>
+        </div>
+        <div class="card p-4 border-t-4 border-t-amber-500">
+          <div class="text-xs font-bold uppercase text-slate-500">Servicio Estrella</div>
+          <div id="dash-kpi-estrella" class="text-base font-extrabold mt-1">-</div>
+        </div>
+        <div class="card p-4 border-t-4 border-t-cyan-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Var. Semanal</div>
+          <div id="dash-kpi-var" class="text-2xl font-extrabold mt-1">-</div>
+        </div>
+      </div>
+
+      <!-- 6 Gráficas Obligatorias -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5"><canvas id="ch-mensual" height="220"></canvas></div>
+        <div class="card p-5"><canvas id="ch-dias" height="220"></canvas></div>
+        <div class="card p-5"><canvas id="ch-horas" height="220"></canvas></div>
+        <div class="card p-5"><canvas id="ch-servicios" height="220"></canvas></div>
+        <div class="card p-5"><canvas id="ch-hist" height="220"></canvas></div>
+        <div class="card p-5"><canvas id="ch-fft" height="220"></canvas></div>
+      </div>
+
+      <!-- E2 OLS + Recomendaciones -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5 space-y-2">
+          <h3 class="text-lg font-extrabold text-slate-900">📐 Regresión OLS (NumPy a mano vs scikit-learn)</h3>
+          <div id="dash-ols-box" class="text-sm text-slate-700 space-y-1"></div>
+        </div>
+        <div class="card p-5 space-y-2">
+          <h3 class="text-lg font-extrabold text-slate-900">💡 3 Recomendaciones Accionables para el Dueño</h3>
+          <ul class="list-disc pl-5 text-sm text-slate-700 space-y-1.5">
+            <li><strong>Reforzar turnos viernes a domingo:</strong> los fines de semana concentran la mayor afluencia; programa 5 lavadores en ese bloque.</li>
+            <li><strong>Promociones martes y miércoles:</strong> son los días más flojos; lanza paquetes de detallado con descuento para nivelar la semana.</li>
+            <li><strong>Compras semanales de insumos:</strong> surte shampoo y cera los jueves antes del pico del fin de semana.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN 3: CLIENTES Y VEHÍCULOS ==================== -->
+    <section id="tab-clientes" class="tab-section hidden space-y-6">
+      <div class="card p-5 space-y-4">
+        <h2 class="text-xl font-extrabold text-slate-900">👥 Registro de Clientes y Vehículos (Anonimizado LFPDPPP)</h2>
+        <p class="text-sm text-slate-600">Las placas se enmascaran automáticamente con hash parcial; no se almacenan nombres completos, teléfonos ni direcciones.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="cli-alias" type="text" placeholder="Alias (ej: Taxi 45 / Juan G.)" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <input id="cli-placa" type="text" placeholder="Placa (ej: JRD-4521)" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <select id="cli-tipo" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold">
+            <option>Carro</option><option>Camioneta</option><option>Taxi</option><option>Especial</option>
+          </select>
+          <button onclick="guardarCliente()" class="action-btn px-5 py-3 rounded-xl font-extrabold bg-emerald-600 text-white">➕ Registrar Cliente</button>
+        </div>
+      </div>
+      <div class="card p-5 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-700 uppercase text-xs">
+            <tr><th class="p-3">Alias</th><th class="p-3">Placa Anonimizada</th><th class="p-3">Vehículo</th><th class="p-3">Visitas</th><th class="p-3">Último Servicio</th><th class="p-3">Última Visita</th></tr>
+          </thead>
+          <tbody id="clientes-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN 4: INVENTARIO E INSUMOS ==================== -->
+    <section id="tab-insumos" class="tab-section hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-extrabold text-slate-900">🧴 Control de Inventario e Insumos</h2>
+        <span id="insumos-alert-badge" class="px-4 py-2 rounded-xl font-bold text-sm bg-amber-100 text-amber-800">Cargando...</span>
+      </div>
+      <div id="insumos-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div class="card p-5 space-y-3">
+        <h3 class="text-lg font-extrabold">📦 Registrar Entrada o Consumo de Insumo</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <select id="ins-select" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold"></select>
+          <select id="ins-tipo" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold">
+            <option value="Entrada">Entrada (+)</option><option value="Consumo">Consumo (-)</option>
+          </select>
+          <input id="ins-cantidad" type="number" step="0.5" value="5" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <button onclick="registrarMovimientoInsumo()" class="action-btn px-5 py-3 rounded-xl font-extrabold bg-sky-600 text-white">💾 Actualizar Stock</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN 5: GASTOS Y FINANZAS ==================== -->
+    <section id="tab-gastos" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-5 border-t-4 border-t-emerald-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Ingresos Históricos Totales</div>
+          <div id="fin-ingresos" class="text-3xl font-extrabold text-emerald-700 mt-1">$0.00</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-rose-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Gastos Operativos</div>
+          <div id="fin-gastos" class="text-3xl font-extrabold text-rose-700 mt-1">$0.00</div>
+        </div>
+        <div class="card p-5 border-t-4 border-t-sky-600">
+          <div class="text-xs font-bold uppercase text-slate-500">Utilidad Neta Estimada</div>
+          <div id="fin-utilidad" class="text-3xl font-extrabold text-slate-900 mt-1">$0.00</div>
+        </div>
+      </div>
+      <div class="card p-5 space-y-3">
+        <h3 class="text-lg font-extrabold">💸 Registrar Gasto Operativo</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="gas-concepto" type="text" placeholder="Concepto (ej: Compra de cera)" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <select id="gas-categoria" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold">
+            <option>Insumos</option><option>Personal</option><option>Servicios</option><option>Mantenimiento</option>
+          </select>
+          <input id="gas-monto" type="number" step="10" value="300" class="px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          <button onclick="guardarGasto()" class="action-btn px-5 py-3 rounded-xl font-extrabold bg-rose-600 text-white">➖ Registrar Gasto</button>
+        </div>
+      </div>
+      <div class="card p-5 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-700 uppercase text-xs">
+            <tr><th class="p-3">Fecha</th><th class="p-3">Concepto</th><th class="p-3">Categoría</th><th class="p-3">Monto</th></tr>
+          </thead>
+          <tbody id="gastos-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN 6: MODELOS ML & E4 ==================== -->
+    <section id="tab-modelos" class="tab-section hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">🤖 Pronóstico ARIMA, Clasificador y Blindaje Analítico (E3 & E4)</h2>
+          <p class="text-sm text-slate-600">Incluye banda de confianza, Backtesting Walk-Forward vs Ingenuo, Red Recurrente (RNN) y Cadena de Markov.</p>
+        </div>
+        <button onclick="loadModelosY_E4()" class="action-btn px-5 py-3 rounded-xl font-bold bg-sky-600 text-white">🔄 Recalcular Modelos</button>
+      </div>
+
+      <!-- Pronóstico ARIMA -->
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-extrabold">📈 Pronóstico ARIMA(2,1,2) a 14 días con Banda de Confianza 95%</h3>
+          <span id="arima-aic-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">AIC: -</span>
+        </div>
+        <canvas id="ch-arima" height="120"></canvas>
+      </div>
+
+      <!-- Clasificador /clasificar -->
+      <div class="card p-5 space-y-4">
+        <h3 class="text-lg font-extrabold">🎯 Simulador de Clasificación (/clasificar: Servicio Básico vs Detallado)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Día (0=Lun .. 6=Dom)</label>
+            <input id="clf-dia" type="number" min="0" max="6" value="5" class="w-full px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Hora (0..23)</label>
+            <input id="clf-hora" type="number" min="0" max="23" value="13" class="w-full px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">¿Es Quincena? (0 o 1)</label>
+            <input id="clf-quincena" type="number" min="0" max="1" value="1" class="w-full px-3 py-3 rounded-xl border border-slate-300 font-semibold" />
+          </div>
+          <button onclick="probarClasificador()" class="action-btn px-5 py-3 rounded-xl font-extrabold bg-emerald-600 text-white">⚡ Clasificar Ahora</button>
+        </div>
+        <div id="clf-resultado" class="p-4 rounded-xl bg-slate-100 text-sm font-bold text-slate-800">Presiona "Clasificar Ahora" para evaluar.</div>
+      </div>
+
+      <!-- E4: Backtesting + RNN vs ARIMA + Markov -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5 space-y-3">
+          <h3 class="text-lg font-extrabold">🧪 E4: Backtesting Walk-Forward & RNN vs ARIMA</h3>
+          <canvas id="ch-backtest" height="190"></canvas>
+          <div id="e4-metricas-box" class="text-sm text-slate-700 space-y-1"></div>
+        </div>
+        <div class="card p-5 space-y-3">
+          <h3 class="text-lg font-extrabold">🔗 E4: Cadena de Markov (Estados de Demanda)</h3>
+          <div id="e4-markov-box" class="text-sm text-slate-700 space-y-2">Cargando matriz de transición...</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="text-center py-5 text-xs text-slate-500 border-t border-slate-200 bg-white">
+    🚗✨ <strong>Autolavado Expréss La Estancia</strong> &bull; ERP y Analítica Predictiva (FastAPI + Tailwind + Chart.js)
+  </footer>
+
+<script>
+let metodoPago = "Efectivo";
+let charts = {};
+
+function showToast(msg, ok = true) {
+  const box = document.getElementById("toast-box");
+  box.textContent = msg;
+  box.className = `fixed bottom-5 right-5 z-50 max-w-md px-5 py-4 rounded-xl shadow-2xl font-bold text-white ${ok ? "bg-emerald-600" : "bg-rose-600"}`;
+  box.classList.remove("hidden");
+  setTimeout(() => box.classList.add("hidden"), 3500);
+}
+
+function showTab(tabId) {
+  document.querySelectorAll(".tab-section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("tab-" + tabId).classList.remove("hidden");
+  document.querySelectorAll("#main-nav button").forEach(b => {
+    b.className = b.dataset.tab === tabId
+      ? "nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow"
+      : "nav-btn px-4 py-2.5 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 text-white";
+  });
+  if (tabId === "dashboard") loadDashboard();
+  if (tabId === "clientes") loadClientes();
+  if (tabId === "insumos") loadInsumos();
+  if (tabId === "gastos") loadGastos();
+  if (tabId === "modelos") loadModelosY_E4();
+}
+
+function setMetodoPago(m) {
+  metodoPago = m;
+  document.getElementById("btn-pay-efectivo").className = m === "Efectivo"
+    ? "action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-emerald-600 text-white shadow"
+    : "action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-slate-200 text-slate-800";
+  document.getElementById("btn-pay-transf").className = m === "Transferencia"
+    ? "action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-indigo-600 text-white shadow"
+    : "action-btn px-5 py-3 rounded-xl font-extrabold text-base bg-slate-200 text-slate-800";
+  renderCatalogo();
+}
+
+let catalogoCache = [];
+async function loadCatalogo() {
+  const res = await fetch("/api/catalogo");
+  const data = await res.json();
+  catalogoCache = data.servicios;
+  renderCatalogo();
+}
+
+function renderCatalogo() {
+  const cont = document.getElementById("pos-catalogo");
+  cont.innerHTML = catalogoCache.map(s => {
+    const vip = s.tipo.includes("Detallado") || s.desc.includes("Off-Road");
+    const btnColor = vip ? "bg-emerald-600 hover:bg-emerald-700" : "bg-sky-600 hover:bg-sky-700";
+    const badgeColor = vip ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800";
+    return `
+      <div class="card p-5 flex flex-col justify-between gap-3">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase ${badgeColor}">${s.categoria}</span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-2">${s.icono} ${s.tipo}</h3>
+          <div class="text-3xl font-extrabold text-sky-700 my-1">$${s.precio} <span class="text-sm text-slate-500 font-semibold">MXN</span></div>
+          <p class="text-sm text-slate-600">${s.desc}</p>
+        </div>
+        <button onclick='cobrarServicio(${JSON.stringify(s.tipo)}, ${s.precio}, ${JSON.stringify(s.categoria)})'
+          class="action-btn w-full py-3.5 px-5 rounded-xl font-extrabold text-base text-white ${btnColor}">
+          ⚡ Cobrar $${s.precio} (${metodoPago})
+        </button>
+      </div>`;
+  }).join("");
+}
+
+async function cobrarServicio(tipo, precio, categoria) {
+  const placa = document.getElementById("pos-placa").value;
+  const res = await fetch("/api/ventas", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ tipo_servicio: tipo, precio, metodo_pago: metodoPago, notas_placa: placa, categoria_vehiculo: categoria })
+  });
+  const data = await res.json();
+  if (!res.ok) return showToast(data.detail || "Error al cobrar", false);
+  showToast(`✅ Ticket ${data.folio} cobrado ($${precio} MXN en ${metodoPago})`);
+  document.getElementById("pos-placa").value = "";
+  await refreshAllLive();
+}
+
+async function enviarRegistroManual() {
+  const body = {
+    tipo_servicio: document.getElementById("man-servicio").value,
+    precio: parseFloat(document.getElementById("man-precio").value || 0),
+    fecha: document.getElementById("man-fecha").value || null,
+    hora: parseInt(document.getElementById("man-hora").value || 12),
+    metodo_pago: metodoPago
+  };
+  const res = await fetch("/api/ventas", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  const fb = document.getElementById("man-feedback");
+  fb.classList.remove("hidden");
+  if (!res.ok) {
+    fb.className = "p-3 rounded-xl text-sm font-bold bg-rose-100 text-rose-800 border border-rose-300";
+    fb.textContent = `🚫 Rechazado por validación de ingesta: ${data.detail}`;
+    return;
+  }
+  fb.className = "p-3 rounded-xl text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-300";
+  fb.textContent = `✅ Registro manual aceptado: Folio ${data.folio}`;
+  await refreshAllLive();
+}
+
+async function probarRechazoIngesta() {
+  const res = await fetch("/api/ventas", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ tipo_servicio: "Carro - Servicio Normal", precio: -50, fecha: "2099-01-01", hora: 12 })
+  });
+  const data = await res.json();
+  const fb = document.getElementById("man-feedback");
+  fb.classList.remove("hidden");
+  fb.className = "p-3 rounded-xl text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300";
+  fb.textContent = `🧪 Prueba de rechazo exitosa (HTTP ${res.status}): ${data.detail}`;
+}
+
+async function loadPosHoy() {
+  const res = await fetch("/api/pos/hoy");
+  const d = await res.json();
+  document.getElementById("kpi-pos-autos").textContent = d.autos_hoy;
+  document.getElementById("kpi-pos-ingresos").textContent = `$${d.ingresos_netos.toLocaleString("es-MX", {minimumFractionDigits:2})}`;
+  document.getElementById("kpi-pos-efectivo").textContent = `$${d.efectivo_mxn.toLocaleString("es-MX", {minimumFractionDigits:2})} (${d.efectivo_conteo})`;
+  document.getElementById("kpi-pos-transf").textContent = `$${d.transferencia_mxn.toLocaleString("es-MX", {minimumFractionDigits:2})} (${d.transferencia_conteo})`;
+
+  const tbody = document.getElementById("pos-tickets-body");
+  if (!d.tickets.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Sin tickets registrados hoy todavía.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = d.tickets.map(t => `
+    <tr>
+      <td class="p-3 font-bold">${t.folio}</td>
+      <td class="p-3">${t.fecha_hora.split(" ")[1] || t.fecha_hora}</td>
+      <td class="p-3 font-semibold">${t.servicio}</td>
+      <td class="p-3 font-bold">$${t.precio_mxn.toFixed(2)}</td>
+      <td class="p-3">${t.metodo_pago}</td>
+      <td class="p-3">${t.estado === "Pagado" ? '<span class="px-2 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✅ Pagado</span>' : '<span class="px-2 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">🚫 Anulado</span>'}</td>
+      <td class="p-3">${t.estado === "Pagado" ? `<button onclick="anularTicket('${t.folio}')" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer">Anular</button>` : "-"}</td>
+    </tr>
+  `).join("");
+}
+
+async function anularTicket(folio) {
+  const motivo = prompt(`Motivo para anular el ticket ${folio}:`, "Error de captura");
+  if (!motivo) return;
+  await fetch(`/api/ventas/${folio}/cancelar`, {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ motivo })
+  });
+  showToast(`🚫 Ticket ${folio} anulado`);
+  await refreshAllLive();
+}
+
+function makeChart(id, type, labels, datasets, titleText) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext("2d");
+  charts[id] = new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      plugins: {
+        title: { display: true, text: titleText, font: { size: 14, weight: "bold" }, color: "#0f172a" },
+        legend: { display: datasets.length > 1 || type === "doughnut" }
+      }
+    }
+  });
+}
+
+async function loadDashboard() {
+  const res = await fetch("/api/dashboard");
+  const d = await res.json();
+  if (d.empty) return;
+
+  document.getElementById("dash-kpi-autos").textContent = d.kpis.total_autos.toLocaleString("es-MX");
+  document.getElementById("dash-kpi-ingresos").textContent = `$${d.kpis.ingresos_totales.toLocaleString("es-MX")}`;
+  document.getElementById("dash-kpi-ticket").textContent = `$${d.kpis.ticket_promedio.toFixed(2)}`;
+  document.getElementById("dash-kpi-estrella").textContent = d.kpis.servicio_estrella;
+  document.getElementById("dash-kpi-var").textContent = `${d.kpis.variacion_semanal_pct >= 0 ? "+" : ""}${d.kpis.variacion_semanal_pct}%`;
+
+  makeChart("ch-mensual", "line", d.mensual.labels, [{ label: "Ingresos MXN", data: d.mensual.values, borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.15)", fill: true, tension: 0.3 }], "1. ¿Cómo han evolucionado las ganancias mes con mes?");
+  makeChart("ch-dias", "bar", d.por_dia.labels, [{ label: "Autos", data: d.por_dia.values, backgroundColor: "#0d9488" }], "2. ¿Qué días de la semana llega más trabajo?");
+  makeChart("ch-horas", "bar", d.por_hora.labels, [{ label: "Autos", data: d.por_hora.values, backgroundColor: "#f97316" }], "3. ¿A qué horas del día hay más clientes?");
+  makeChart("ch-servicios", "doughnut", d.por_servicio.labels, [{ data: d.por_servicio.values, backgroundColor: ["#0284c7","#10b981","#6366f1","#f59e0b","#ec4899","#8b5cf6","#14b8a6"] }], "4. ¿De qué tipo de vehículos entra más dinero?");
+  makeChart("ch-hist", "bar", d.hist_precios.labels, [{ label: "Tickets", data: d.hist_precios.values, backgroundColor: "#6366f1" }], "5. ¿Cómo se distribuyen los precios del ticket?");
+  makeChart("ch-fft", "line", d.fft_espectro.frecuencias, [{ label: "Amplitud FFT", data: d.fft_espectro.amplitudes, borderColor: "#e11d48", tension: 0.2 }], "6. Análisis Espectral (FFT): Ciclos dominantes");
+
+  const ols = d.ols_num_vs_sklearn;
+  const ciclosTxt = d.fft_ciclos.map(c => `${c.periodo_dias} días`).join(", ");
+  document.getElementById("dash-ols-box").innerHTML = `
+    <p><strong>Ciclos FFT detectados:</strong> ${ciclosTxt} (semanal y quincenal).</p>
+    <p><strong>Prueba ADF estacionariedad:</strong> estadístico = ${d.serie_tiempo.adf_stat}, p-valor = ${d.serie_tiempo.adf_pvalue.toExponential(2)} (${d.serie_tiempo.es_estacionaria ? "Estacionaria" : "No estacionaria"}).</p>
+    <p><strong>Regresión OLS (NumPy vs sklearn):</strong> R² = ${ols.r2} | MAE = ${ols.mae} | RMSE = ${ols.rmse} | MSE = ${ols.mse}</p>
+    <p><strong>Diferencia máxima NumPy vs sklearn:</strong> ${ols.max_diff_numpy_vs_sklearn.toExponential(2)} | <strong>Residuo medio:</strong> ${ols.residuo_medio}</p>
+  `;
+}
+
+async function loadClientes() {
+  const res = await fetch("/api/clientes");
+  const d = await res.json();
+  const body = document.getElementById("clientes-body");
+  body.innerHTML = d.clientes.length ? d.clientes.map(c => `
+    <tr><td class="p-3 font-bold">${c.alias_cliente}</td><td class="p-3 font-mono">${c.placa_anonima}</td><td class="p-3">${c.tipo_vehiculo}</td><td class="p-3 font-bold">${c.visitas}</td><td class="p-3">${c.ultimo_servicio}</td><td class="p-3">${c.ultima_visita}</td></tr>
+  `).join("") : `<tr><td colspan="6" class="p-4 text-center text-slate-500">Sin clientes registrados aún.</td></tr>`;
+}
+
+async function guardarCliente() {
+  const body = {
+    alias_cliente: document.getElementById("cli-alias").value,
+    placa: document.getElementById("cli-placa").value,
+    tipo_vehiculo: document.getElementById("cli-tipo").value
+  };
+  const res = await fetch("/api/clientes", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+  const d = await res.json();
+  if (!res.ok) return showToast(d.detail || "Error al registrar cliente", false);
+  showToast(`✅ Cliente guardado (${d.placa_anonima})`);
+  loadClientes();
+}
+
+async function loadInsumos() {
+  const res = await fetch("/api/insumos");
+  const d = await res.json();
+  document.getElementById("insumos-alert-badge").textContent = d.alertas_activas > 0 ? `⚠️ ${d.alertas_activas} insumo(s) con stock bajo` : "✅ Stock saludable";
+  document.getElementById("insumos-grid").innerHTML = d.insumos.map(i => `
+    <div class="card p-4 border-l-4 ${i.alerta_bajo_stock ? "border-l-rose-600 bg-rose-50/40" : "border-l-emerald-500"}">
+      <div class="flex justify-between items-start">
+        <h4 class="font-extrabold text-slate-900">${i.nombre}</h4>
+        ${i.alerta_bajo_stock ? '<span class="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-100 text-rose-800">Bajo Stock</span>' : '<span class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">OK</span>'}
+      </div>
+      <div class="text-2xl font-extrabold text-sky-700 mt-2">${i.stock_actual} <span class="text-sm text-slate-500">${i.unidad}</span></div>
+      <div class="text-xs text-slate-500 mt-1">Mínimo requerido: ${i.stock_minimo} ${i.unidad} &bull; Costo: $${i.costo_unitario}</div>
+    </div>
+  `).join("");
+  document.getElementById("ins-select").innerHTML = d.insumos.map(i => `<option value="${i.id}">${i.nombre}</option>`).join("");
+}
+
+async function registrarMovimientoInsumo() {
+  const body = {
+    insumo_id: parseInt(document.getElementById("ins-select").value),
+    tipo: document.getElementById("ins-tipo").value,
+    cantidad: parseFloat(document.getElementById("ins-cantidad").value || 0)
+  };
+  const res = await fetch("/api/insumos/movimiento", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+  const d = await res.json();
+  if (!res.ok) return showToast(d.detail || "Error en inventario", false);
+  showToast(`✅ Stock actualizado: ${d.nuevo_stock}`);
+  loadInsumos();
+}
+
+async function loadGastos() {
+  const res = await fetch("/api/gastos");
+  const d = await res.json();
+  document.getElementById("fin-ingresos").textContent = `$${d.ingresos_totales_mxn.toLocaleString("es-MX", {minimumFractionDigits:2})}`;
+  document.getElementById("fin-gastos").textContent = `$${d.gastos_totales_mxn.toLocaleString("es-MX", {minimumFractionDigits:2})}`;
+  document.getElementById("fin-utilidad").textContent = `$${d.utilidad_neta_estimada_mxn.toLocaleString("es-MX", {minimumFractionDigits:2})}`;
+  document.getElementById("gastos-body").innerHTML = d.gastos.map(g => `
+    <tr><td class="p-3">${g.fecha}</td><td class="p-3 font-semibold">${g.concepto}</td><td class="p-3">${g.categoria}</td><td class="p-3 font-bold text-rose-700">-$${g.monto_mxn.toFixed(2)}</td></tr>
+  `).join("");
+}
+
+async function guardarGasto() {
+  const body = {
+    concepto: document.getElementById("gas-concepto").value,
+    categoria: document.getElementById("gas-categoria").value,
+    monto_mxn: parseFloat(document.getElementById("gas-monto").value || 0)
+  };
+  const res = await fetch("/api/gastos", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+  const d = await res.json();
+  if (!res.ok) return showToast(d.detail || "Error al guardar gasto", false);
+  showToast("✅ Gasto registrado");
+  loadGastos();
+}
+
+async function loadModelosY_E4() {
+  const [resP, resE4] = await Promise.all([fetch("/api/pronostico?dias=14"), fetch("/api/e4-analitica")]);
+  const p = await resP.json();
+  const e4 = await resE4.json();
+
+  document.getElementById("arima-aic-badge").textContent = `AIC: ${p.aic}`;
+  const labelsP = [...p.historico_fechas, ...p.pronostico.map(x => x.fecha)];
+  const padHist = new Array(p.historico_fechas.length).fill(null);
+  makeChart("ch-arima", "line", labelsP, [
+    { label: "Histórico Real", data: [...p.historico_autos, ...new Array(p.pronostico.length).fill(null)], borderColor: "#0284c7", tension: 0.2 },
+    { label: "Pronóstico ARIMA", data: [...padHist, ...p.pronostico.map(x => x.autos_estimados)], borderColor: "#f59e0b", borderDash: [6,4], tension: 0.2 },
+    { label: "Límite Sup 95%", data: [...padHist, ...p.pronostico.map(x => x.limite_superior)], borderColor: "rgba(245,158,11,0.3)", fill: false },
+    { label: "Límite Inf 95%", data: [...padHist, ...p.pronostico.map(x => x.limite_inferior)], borderColor: "rgba(245,158,11,0.3)", backgroundColor: "rgba(245,158,11,0.12)", fill: "-1" }
+  ], "Pronóstico de Demanda Diaria con Banda de Confianza (95%)");
+
+  const bt = e4.backtesting;
+  makeChart("ch-backtest", "line", bt.fechas, [
+    { label: "Real", data: bt.reales, borderColor: "#0f172a", borderWidth: 2 },
+    { label: "Ingenuo (t-7)", data: bt.ingenuo_estacional, borderColor: "#94a3b8", borderDash: [4,4] },
+    { label: "ARIMA Walk-Forward", data: bt.arima_walk_forward, borderColor: "#0284c7" },
+    { label: "RNN (Elman NumPy)", data: bt.rnn_elman, borderColor: "#10b981" }
+  ], "Walk-Forward Backtesting: Modelos vs Ingenuo Estacional");
+
+  const metHtml = Object.entries(bt.metricas).map(([k, v]) => `<div><strong>${k}:</strong> MAE = ${v.mae} autos | RMSE = ${v.rmse} autos</div>`).join("");
+  document.getElementById("e4-metricas-box").innerHTML = metHtml + `<div class="mt-2 font-bold ${bt.supera_ingenuo ? "text-emerald-700" : "text-amber-700"}">${bt.supera_ingenuo ? "✅ Supera al modelo ingenuo estacional en MAE." : "⚠️ Empate/cercano al ingenuo estacional: la estacionalidad semanal es muy fuerte."}</div>`;
+
+  const mk = e4.markov;
+  const rowsMk = mk.matriz_transicion.map((r, i) => `<tr><td class="p-2 font-bold">${mk.estados[i]}</td>${r.map(v => `<td class="p-2">${(v*100).toFixed(1)}%</td>`).join("")}</tr>`).join("");
+  document.getElementById("e4-markov-box").innerHTML = `
+    <p><strong>Estado actual:</strong> ${mk.estado_actual} (Baja &le; ${mk.umbrales.baja_hasta}, Media &le; ${mk.umbrales.media_hasta} autos)</p>
+    <table class="w-full text-xs border border-slate-200"><thead class="bg-slate-100"><tr><th class="p-2">De \\ A</th><th class="p-2">Baja</th><th class="p-2">Media</th><th class="p-2">Alta</th></tr></thead><tbody>${rowsMk}</tbody></table>
+    <p class="mt-2"><strong>Distribución a 3 días:</strong> Baja ${(mk.prediccion_3_dias[0]*100).toFixed(1)}% | Media ${(mk.prediccion_3_dias[1]*100).toFixed(1)}% | Alta ${(mk.prediccion_3_dias[2]*100).toFixed(1)}%</p>
+    <p><strong>Distribución a 7 días:</strong> Baja ${(mk.prediccion_7_dias[0]*100).toFixed(1)}% | Media ${(mk.prediccion_7_dias[1]*100).toFixed(1)}% | Alta ${(mk.prediccion_7_dias[2]*100).toFixed(1)}%</p>
+  `;
+}
+
+async function probarClasificador() {
+  const body = {
+    dia_semana: parseInt(document.getElementById("clf-dia").value),
+    hora: parseInt(document.getElementById("clf-hora").value),
+    es_quincena: parseInt(document.getElementById("clf-quincena").value)
+  };
+  const res = await fetch("/api/clasificar", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+  const d = await res.json();
+  const comp = d.comparativa_modelos.map(m => `${m.modelo}: F1=${m.f1_score}, Acc=${m.accuracy}`).join(" | ");
+  document.getElementById("clf-resultado").innerHTML = `🎯 Predicción: <span class="text-emerald-700">${d.prediccion}</span> (Probabilidad: ${(d.probabilidad*100).toFixed(1)}%)<br><span class="text-xs text-slate-600">${comp}</span>`;
+}
+
+async function refreshAllLive() {
+  await loadPosHoy();
+  const activeTab = document.querySelector(".tab-section:not(.hidden)")?.id;
+  if (activeTab === "tab-dashboard") await loadDashboard();
+  if (activeTab === "tab-gastos") await loadGastos();
+  if (activeTab === "tab-modelos") await loadModelosY_E4();
+}
+
+// Arranque inicial
+loadCatalogo();
+loadPosHoy();
+</script>
+</body>
+</html>
