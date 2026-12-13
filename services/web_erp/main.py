@@ -116,16 +116,16 @@ def init_erp_db():
             insumos_base,
         )
 
-    # Seed inicial de gastos operativos si está vacío
+    # Seed inicial de gastos de insumos si está vacío (sin nómina ni servicios de luz/agua)
     cur.execute("SELECT COUNT(*) FROM gastos;")
     if cur.fetchone()[0] == 0:
         hoy = datetime.date.today().strftime("%Y-%m-%d")
         gastos_base = [
-            (hoy, "Nómina diaria lavadores", "Personal", 1200.0),
             (hoy, "Compra garrafón shampoo y cera", "Insumos", 650.0),
-            (hoy, "Agua y energía eléctrica (prorrateo diario)", "Servicios", 280.0),
         ]
         cur.executemany("INSERT INTO gastos (fecha, concepto, categoria, monto_mxn) VALUES (?, ?, ?, ?);", gastos_base)
+    else:
+        cur.execute("DELETE FROM gastos WHERE concepto IN ('Nómina diaria lavadores', 'Agua y energía eléctrica (prorrateo diario)');")
 
     conn.commit()
     conn.close()
